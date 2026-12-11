@@ -38,8 +38,8 @@ jobs:
           #define SP_PRIV
           #define SP_API
           EOF
-          gcc -O2 -c serialport.c windows.c -I. -DSP_PRIV= -DSP_API=
-          ar rcs /mingw32/lib/libserialport.a serialport.o windows.o
+          gcc -O2 -c serialport.c timing.c windows.c -I. -DSP_PRIV= -DSP_API=
+          ar rcs /mingw32/lib/libserialport.a serialport.o timing.o windows.o
           cp libserialport.h /mingw32/include/
 
       - name: Build static libminizip.a from official zlib
@@ -54,7 +54,7 @@ jobs:
 
       - name: Configure and Compile seftool
         run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_STANDARD_LIBRARIES="-lkernel32 -luser32 -ladvapi32 -lsetupapi -lcfgmgr32"
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build --config Release
 
       - name: Package portable seftool

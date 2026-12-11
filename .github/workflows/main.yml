@@ -1,5 +1,9 @@
 name: Build Windows EXE
-on: [workflow_dispatch, push]
+
+on:
+  workflow_dispatch:
+  push:
+
 jobs:
   build:
     runs-on: windows-latest
@@ -7,22 +11,45 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
-      - uses: msys2/setup-msys2@v2
+      - name: Checkout code with submodules
+        uses: actions/checkout@v5
         with:
-          msystem: MINGW64
+          submodules: recursive
+
+      - name: Setup MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
           update: true
-          install: mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-libserialport mingw-w64-x86_64-zlib mingw-w64-x86_64-bzip2 mingw-w64-x86_64-minizip
-      - name: Build
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-libserialport
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-bzip2
+
+      - name: Install optional minizip packages
         run: |
-          mkdir build && cd build
-          cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-          cmake --build . --config Release
-          mkdir dist
-          cp seftool.exe dist/
-          ldd seftool.exe | grep "/mingw64/bin/" | awk '{print $3}' | xargs -I {} cp {} dist/
-          cp -r ../rest dist/ 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-minizip || true
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-minizip-ng || true
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-libzip || true
+
+      - name: Build seftool
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release
+          mkdir -p dist
+          find build -maxdepth 2 -name "*.exe" -exec cp {} dist/ \;
+          for exe in dist/*.exe; do
+            ldd "$exe" | grep "/ucrt64/bin/" | awk '{print $3}' | sort -u | xargs -r -I {} cp {} dist/
+          done
+          if [ -d "rest" ]; then cp -r rest dist/; fi
+          ls -la dist/
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
         with:
           name: seftool-win64
-          path: build/dist/
+          path: dist/

@@ -1,4 +1,4 @@
-name: Build Windows EXE
+name: Build Win7 Compatible EXE (32-bit x86)
 
 on:
   workflow_dispatch:
@@ -16,36 +16,37 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup MSYS2 UCRT64
+      - name: Setup MSYS2 MINGW32
         uses: msys2/setup-msys2@v2
         with:
-          msystem: UCRT64
+          msystem: MINGW32
           update: true
+          suppress-deprecation-warnings: msystem-mingw32
           install: >-
             git
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-cmake
-            mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-libserialport
-            mingw-w64-ucrt-x86_64-zlib
-            mingw-w64-ucrt-x86_64-bzip2
+            mingw-w64-i686-gcc
+            mingw-w64-i686-cmake
+            mingw-w64-i686-ninja
+            mingw-w64-i686-libserialport
+            mingw-w64-i686-zlib
+            mingw-w64-i686-bzip2
 
-      - name: Build static libminizip.a from official zlib
+      - name: Build static libminizip.a
         run: |
           git clone --depth 1 https://github.com/madler/zlib.git /tmp/zlib
           cd /tmp/zlib/contrib/minizip
           gcc -O2 -c zip.c unzip.c ioapi.c iowin32.c -I/tmp/zlib
-          ar rcs /ucrt64/lib/libminizip.a zip.o unzip.o ioapi.o iowin32.o
-          mkdir -p /ucrt64/include/minizip
-          cp *.h /ucrt64/include/minizip/
-          cp *.h /ucrt64/include/
+          ar rcs /mingw32/lib/libminizip.a zip.o unzip.o ioapi.o iowin32.o
+          mkdir -p /mingw32/include/minizip
+          cp *.h /mingw32/include/minizip/
+          cp *.h /mingw32/include/
 
       - name: Configure and Compile seftool
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_STANDARD_LIBRARIES="-lkernel32 -luser32 -ladvapi32 -lsetupapi -lcfgmgr32"
           cmake --build build --config Release
 
-      - name: Package portable seftool with resource folders
+      - name: Package portable seftool
         run: |
           mkdir -p dist
           cp build/seftool.exe dist/
@@ -56,10 +57,9 @@ jobs:
               cp -r "$dir" dist/
             fi
           done
-          ls -la dist/
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: seftool-win64-portable
+          name: seftool-win7-x86-portable
           path: dist/

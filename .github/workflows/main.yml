@@ -11,8 +11,8 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - name: Checkout code with submodules
-        uses: actions/checkout@v5
+      - name: Checkout seftool
+        uses: actions/checkout@v4
         with:
           submodules: recursive
 
@@ -22,40 +22,44 @@ jobs:
           msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-ucrt-x86_64-toolchain
+            git
+            mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-libserialport
             mingw-w64-ucrt-x86_64-zlib
             mingw-w64-ucrt-x86_64-bzip2
-            mingw-w64-ucrt-x86_64-libiconv
-            mingw-w64-ucrt-x86_64-libzip
-            mingw-w64-ucrt-x86_64-minizip-ng
-            mingw-w64-ucrt-x86_64-fmt
-            mingw-w64-ucrt-x86_64-spdlog
 
-      - name: Configure CMake
+      - name: Build static libminizip.a from official zlib
         run: |
-          cat CMakeLists.txt
+          git clone --depth 1 https://github.com/madler/zlib.git /tmp/zlib
+          cd /tmp/zlib/contrib/minizip
+          gcc -O2 -c zip.c unzip.c ioapi.c iowin32.c -I/tmp/zlib
+          ar rcs /ucrt64/lib/libminizip.a zip.o unzip.o ioapi.o iowin32.o
+          mkdir -p /ucrt64/include/minizip
+          cp crypt.h ioapi.h iowin32.h mztools.h unzip.h zip.h /ucrt64/include/minizip/
+          cp crypt.h ioapi.h iowin32.h mztools.h unzip.h zip.h /ucrt64/include/
+
+      - name: Configure and Compile seftool
+        run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-
-      - name: Compile seftool
-        run: |
           cmake --build build --config Release
 
-      - name: Package EXE and DLLs
+      - name: Package portable seftool with resource folders
         run: |
           mkdir -p dist
-          /usr/bin/find build -name "*.exe" -exec cp {} dist/ \;
-          for exe in dist/*.exe; do
-            ldd "$exe" | grep "/ucrt64/bin/" | awk '{print $3}' | sort -u | xargs -r -I {} cp {} dist/
+          cp build/seftool.exe dist/
+          for dir in loader rest break49 anycid; do
+            if [ -d "build/$dir" ]; then
+              cp -r "build/$dir" dist/
+            elif [ -d "$dir" ]; then
+              cp -r "$dir" dist/
+            fi
           done
-          if [ -d "rest" ]; then cp -r rest dist/; fi
           ls -la dist/
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: seftool-win64
+          name: seftool-win64-portable
           path: dist/

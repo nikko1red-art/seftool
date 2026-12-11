@@ -37,12 +37,12 @@ jobs:
           gcc -O2 -c zip.c unzip.c ioapi.c iowin32.c -I/tmp/zlib
           ar rcs /ucrt64/lib/libminizip.a zip.o unzip.o ioapi.o iowin32.o
           mkdir -p /ucrt64/include/minizip
-          cp crypt.h ioapi.h iowin32.h mztools.h unzip.h zip.h /ucrt64/include/minizip/
-          cp crypt.h ioapi.h iowin32.h mztools.h unzip.h zip.h /ucrt64/include/
+          cp *.h /ucrt64/include/minizip/
+          cp *.h /ucrt64/include/
 
       - name: Configure and Compile seftool
         run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_STANDARD_LIBRARIES="-lkernel32 -luser32 -ladvapi32 -lsetupapi -lcfgmgr32"
           cmake --build build --config Release
 
       - name: Package portable seftool with resource folders

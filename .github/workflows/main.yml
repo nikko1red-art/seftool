@@ -27,11 +27,22 @@ jobs:
             mingw-w64-i686-gcc
             mingw-w64-i686-cmake
             mingw-w64-i686-ninja
-            mingw-w64-i686-libserialport
             mingw-w64-i686-zlib
             mingw-w64-i686-bzip2
 
-      - name: Build static libminizip.a
+      - name: Build static libserialport.a from source
+        run: |
+          git clone --depth 1 git://sigrok.org/libserialport /tmp/libserialport || git clone --depth 1 https://github.com/sigrokproject/libserialport.git /tmp/libserialport
+          cd /tmp/libserialport
+          cat << 'EOF' > config.h
+          #define SP_PRIV
+          #define SP_API
+          EOF
+          gcc -O2 -c serialport.c windows.c -I. -DSP_PRIV= -DSP_API=
+          ar rcs /mingw32/lib/libserialport.a serialport.o windows.o
+          cp libserialport.h /mingw32/include/
+
+      - name: Build static libminizip.a from official zlib
         run: |
           git clone --depth 1 https://github.com/madler/zlib.git /tmp/zlib
           cd /tmp/zlib/contrib/minizip
@@ -57,6 +68,7 @@ jobs:
               cp -r "$dir" dist/
             fi
           done
+          ls -la dist/
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
